@@ -1,4 +1,4 @@
-import { getBaseURL } from '@/lib/links';
+import { clientEnv } from '@/env/clientEnv';
 import {
   buildLocalizedPath,
   DEFAULT_LOCALE,
@@ -19,30 +19,50 @@ export const STATIC_LIVE_URLS: Record<string, string> = {
 
 export const DYNAMIC_LIVE_URL_PATTERNS: Record<
   string,
-  (document: { slug?: { current?: string | null } | string | null }) => string | null
+  (document: {
+    slug?: { current?: string | null } | string | null;
+  }) => string | null
 > = {
   page: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/${slug}` : null;
   },
   servicePage: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/services/${slug}` : null;
   },
   post: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/blog/${slug}` : null;
   },
   category: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/category/${slug}` : null;
   },
   reviewCategory: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/reviews/${slug}` : null;
   },
   person: (document) => {
-    const slug = typeof document.slug === 'string' ? document.slug : document.slug?.current;
+    const slug =
+      typeof document.slug === 'string'
+        ? document.slug
+        : document.slug?.current;
     return slug ? `/author/${slug}` : null;
   },
 };
@@ -56,12 +76,15 @@ export const DYNAMIC_LIVE_URL_PATTERNS: Record<
  * This intentionally never falls back to the production site.
  */
 function liveOrigin(): string {
-  return getBaseURL().replace(/\/+$/, '');
+  return clientEnv.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '');
 }
 
 export function resolveLiveUrl(
   schemaType: string,
-  document: { slug?: { current?: string | null } | string | null } | null | undefined
+  document:
+    | { slug?: { current?: string | null } | string | null }
+    | null
+    | undefined
 ): string | null {
   if (!schemaType) return null;
 
@@ -83,6 +106,9 @@ export function resolveLiveUrl(
   return null;
 }
 
-export function hasLiveUrl(schemaType: string, document?: { slug?: { current?: string | null } | string | null } | null): boolean {
+export function hasLiveUrl(
+  schemaType: string,
+  document?: { slug?: { current?: string | null } | string | null } | null
+): boolean {
   return resolveLiveUrl(schemaType, document) !== null;
 }

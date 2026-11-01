@@ -2,7 +2,6 @@
 
 import { Clock3, MapPin, MapPinned, Phone } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { getBaseURL } from '@/lib/links';
 import { buildLocalizedPath } from '@/lib/locale';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import CookieSettingsButton from '../consent/CookieSettingsButton';
@@ -124,8 +123,10 @@ function normalizeBranch(
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Footer copy, navigation, branches, and JSON-LD stay colocated so the footer is easy to update from one settings object.
 export default function FooterClient({
   settings,
+  origin,
 }: {
   settings: FooterSettings;
+  origin: string;
 }) {
   const pathname = usePathname() || '/';
   const locale: 'th' | 'en' = pathname.startsWith('/en') ? 'en' : 'th';
@@ -183,7 +184,6 @@ export default function FooterClient({
     rights: isEn ? 'All rights reserved.' : 'สงวนลิขสิทธิ์',
   } as const;
 
-  const origin = getBaseURL();
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'MedicalClinic',
@@ -402,7 +402,7 @@ export default function FooterClient({
           <p>
             &copy; {new Date().getFullYear()} {businessName} by{' '}
             <a
-              href={origin || 'https://www.dremawellnessth.com'}
+              href={origin || 'https://dremaclinic.com'}
               className="underline transition-colors hover:text-gray-900"
             >
               Drema Clinic

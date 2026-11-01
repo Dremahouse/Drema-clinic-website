@@ -6,6 +6,7 @@ import {
   normalizeAuthoredPublicUrl,
   type SiteLocale,
 } from '@/lib/locale';
+import { isProduction } from '@/utils/isProduction';
 import type { SeoFragmentType } from '../queries/fragments/fragment.types';
 import { resolveOpenGraphImage } from './utils';
 
@@ -58,17 +59,17 @@ export const formatMetaData = (
     title: seo?.metaTitle ?? defaultTitle,
     description: seo?.metaDescription,
     keywords: seo?.seoKeywords,
-    // TEMPORARY PRE-LAUNCH NOINDEX — REMOVE AT LAUNCH.
-    // Renders "noindex, follow" globally. Documents explicitly flagged
-    // with seo.noIndex remain non-indexable and also disable follow.
+    // Document-level robots control gated by environment.
+    // Documents with seo.noIndex remain non-indexable in every environment.
+    // Production: index + follow. Preview/Local: noindex + nofollow.
     robots: seo?.noIndex
       ? {
           index: false,
           follow: false,
         }
       : {
-          index: false,
-          follow: true,
+          index: isProduction(),
+          follow: isProduction(),
         },
     alternates: context
       ? buildLocalizedAlternates(context.locale, context.pathname, origin)

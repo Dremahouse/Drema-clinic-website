@@ -1,3 +1,4 @@
+import Ga4PageviewTracker from '@/components/analytics/Ga4PageviewTracker';
 import '../globals.css';
 
 import dynamicImport from 'next/dynamic';
@@ -54,6 +55,7 @@ export default async function RootLayout({
     <body className="font-sans bg-background text-foreground">
       <GoogleTagManagerScripts />
       <ConsentProvider>
+        <Ga4PageviewTracker />
         <SmoothScrollProvider>
           <section className="min-h-screen">
             <Toaster />

@@ -7,14 +7,14 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Noto_Sans_Thai } from 'next/font/google';
 import { DREMA_LOCALE_HEADER, resolveHtmlLang } from '@/lib/typography';
+import { isProduction } from '@/utils/isProduction';
 
-// TEMPORARY PRE-LAUNCH PROTECTION — REMOVE AT LAUNCH.
-// Keeps the site crawlable (robots.txt Allow: /) but instructs
-// search engines not to index until the official launch.
+const isProd = isProduction();
+
 export const metadata: Metadata = {
   robots: {
-    index: false,
-    follow: true,
+    index: isProd,
+    follow: isProd,
   },
 };
 

@@ -1,20 +1,19 @@
 import { LaunchIcon } from '@sanity/icons';
 import type { DocumentActionComponent } from 'sanity';
+import { clientEnv } from '@/env/clientEnv';
 import { buildLocalizedPath, type SiteLocale } from '@/lib/locale';
-import { getBaseURL } from '@/lib/links';
 
 /**
  * Build the absolute production URL for a published Blog article.
  *
- * Uses the centralized production site URL (NEXT_PUBLIC_SITE_URL via getBaseURL,
- * the same source used for canonical/sitemap URLs) and the existing locale path
- * helper. Returns null when a valid absolute URL cannot be formed so callers
- * never construct an invalid link.
+ * Uses NEXT_PUBLIC_SITE_URL (the same origin used for canonical/sitemap URLs)
+ * and the existing locale path helper. Returns null when a valid absolute URL
+ * cannot be formed so callers never construct an invalid link.
  */
 export function buildPublishedArticleUrl(
   locale: SiteLocale,
   slug?: string | null,
-  baseUrl: string = getBaseURL(),
+  baseUrl: string = clientEnv.NEXT_PUBLIC_SITE_URL
 ): string | null {
   if (!slug || !baseUrl) return null;
   const origin = baseUrl.replace(/\/+$/, '');
@@ -31,7 +30,7 @@ export function buildPublishedArticleUrl(
  *   or when the published document has no slug (cannot form a valid URL).
  */
 export function viewPublishedArticleAction(
-  locale: SiteLocale,
+  locale: SiteLocale
 ): DocumentActionComponent {
   return (props) => {
     const published = props.published as

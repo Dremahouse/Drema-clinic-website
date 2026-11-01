@@ -7,7 +7,18 @@ import {
 import type { LinkFragmentType } from './sanity/queries/fragments/fragment.types';
 
 export const getBaseURL = () => {
-  return clientEnv.NEXT_PUBLIC_SITE_URL || '';
+  const siteUrl = clientEnv.NEXT_PUBLIC_SITE_URL;
+  if (siteUrl) return siteUrl;
+
+  if (process.env.VERCEL_ENV === 'production') {
+    const rawDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
+    return `https://${rawDomain.replace(/^www\./, '')}`;
+  }
+  if (process.env.VERCEL_ENV === 'preview') {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+
+  return 'http://localhost:3000';
 };
 
 /**

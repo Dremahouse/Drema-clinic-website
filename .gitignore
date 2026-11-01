@@ -59,3 +59,4 @@ next-env.d.ts
 
 # Local backups (may contain Sanity data exports or sensitive content)
 backups/
+.env*

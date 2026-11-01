@@ -1,5 +1,6 @@
 import { sanityFetch } from '@/lib/sanity/client/live';
 import { settingsQuery } from '@/lib/sanity/queries/queries';
+import { getBaseUrl } from '@/utils/getBaseUrl';
 import FooterClient from './FooterClient';
 
 type FooterSettings = {
@@ -19,11 +20,9 @@ type FooterSettings = {
       _id?: string | null;
     } | null;
   } | null;
-  socialLinks?:
-    | Array<{
-        url?: string | null;
-      }>
-    | null;
+  socialLinks?: Array<{
+    url?: string | null;
+  }> | null;
 } | null;
 
 export default async function Footer() {
@@ -35,5 +34,7 @@ export default async function Footer() {
     return null;
   }
 
-  return <FooterClient settings={settings as FooterSettings} />;
+  return (
+    <FooterClient settings={settings as FooterSettings} origin={getBaseUrl()} />
+  );
 }

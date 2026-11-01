@@ -1,8 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentActionProps } from 'sanity';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/links', () => ({
-  getBaseURL: () => 'https://www.dremawellnessth.com',
+const { PRODUCTION_BASE } = vi.hoisted(() => ({
+  PRODUCTION_BASE: 'https://dremaclinic.com',
+}));
+
+vi.mock('@/env/clientEnv', () => ({
+  clientEnv: {
+    NEXT_PUBLIC_SITE_URL: PRODUCTION_BASE,
+  },
 }));
 
 import {
@@ -10,37 +16,37 @@ import {
   viewPublishedArticleAction,
 } from '../viewPublishedArticle';
 
-const BASE = 'https://www.dremawellnessth.com';
-
 describe('buildPublishedArticleUrl', () => {
   it('builds the TH production URL for a published slug', () => {
-    expect(buildPublishedArticleUrl('th', 'my-post', BASE)).toBe(
-      'https://www.dremawellnessth.com/th/blog/my-post',
+    expect(buildPublishedArticleUrl('th', 'my-post', PRODUCTION_BASE)).toBe(
+      `${PRODUCTION_BASE}/th/blog/my-post`
     );
   });
 
   it('builds the EN production URL for a published slug', () => {
-    expect(buildPublishedArticleUrl('en', 'my-post', BASE)).toBe(
-      'https://www.dremawellnessth.com/en/blog/my-post',
+    expect(buildPublishedArticleUrl('en', 'my-post', PRODUCTION_BASE)).toBe(
+      `${PRODUCTION_BASE}/en/blog/my-post`
     );
   });
 
   it('strips a trailing slash from the base URL', () => {
-    expect(buildPublishedArticleUrl('th', 'my-post', `${BASE}/`)).toBe(
-      'https://www.dremawellnessth.com/th/blog/my-post',
-    );
+    expect(
+      buildPublishedArticleUrl('th', 'my-post', `${PRODUCTION_BASE}/`)
+    ).toBe(`${PRODUCTION_BASE}/th/blog/my-post`);
   });
 
   it('preserves URL-safe slug characters in the path', () => {
-    expect(buildPublishedArticleUrl('en', 'restylane-filler', BASE)).toBe(
-      'https://www.dremawellnessth.com/en/blog/restylane-filler',
-    );
+    expect(
+      buildPublishedArticleUrl('en', 'restylane-filler', PRODUCTION_BASE)
+    ).toBe(`${PRODUCTION_BASE}/en/blog/restylane-filler`);
   });
 
   it('returns null when the slug is missing', () => {
-    expect(buildPublishedArticleUrl('th', '', BASE)).toBeNull();
-    expect(buildPublishedArticleUrl('th', null, BASE)).toBeNull();
-    expect(buildPublishedArticleUrl('th', undefined, BASE)).toBeNull();
+    expect(buildPublishedArticleUrl('th', '', PRODUCTION_BASE)).toBeNull();
+    expect(buildPublishedArticleUrl('th', null, PRODUCTION_BASE)).toBeNull();
+    expect(
+      buildPublishedArticleUrl('th', undefined, PRODUCTION_BASE)
+    ).toBeNull();
   });
 
   it('returns null when the base URL is missing (avoids invalid URL)', () => {
@@ -64,9 +70,7 @@ describe('viewPublishedArticleAction', () => {
   });
 
   it('opens the production article in a new tab via onHandle', () => {
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(() => null);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const props = {
       published: { slug: { current: 'my-post' } },
     } as unknown as DocumentActionProps;
@@ -75,9 +79,9 @@ describe('viewPublishedArticleAction', () => {
     action?.onHandle?.();
 
     expect(openSpy).toHaveBeenCalledWith(
-      'https://www.dremawellnessth.com/en/blog/my-post',
+      `${PRODUCTION_BASE}/en/blog/my-post`,
       '_blank',
-      'noopener,noreferrer',
+      'noopener,noreferrer'
     );
   });
 
