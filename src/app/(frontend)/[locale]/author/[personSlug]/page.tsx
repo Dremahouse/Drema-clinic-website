@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Script from 'next/script';
+import { cache } from 'react';
 import ArticleCard from '@/components/modules/ArticleCard';
 import { PersonArchiveByline } from '@/components/templates/PersonArchiveByline';
 import { serverEnv } from '@/env/serverEnv';
@@ -9,55 +10,26 @@ import { getBaseURL, getLocalizedDocumentLink } from '@/lib/links';
 import { buildLocalizedAlternates, withStaticLocales } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { client } from '@/lib/sanity/client/client';
-import { serverClient } from '@/lib/sanity/client/serverClient';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import {
   personQuery,
   personSlugs,
   postsByAuthorQuery,
-  settingsQuery,
 } from '@/lib/sanity/queries/queries';
 
 type Props = {
   params: Promise<{ locale: string; personSlug: string }>;
 };
 
-const loadData = async (props: Props) => {
-  const { personSlug } = await props.params;
-
-  const personData = await serverClient.fetch(personQuery, {
-    slug: personSlug,
-  });
-  const settings = await serverClient.fetch(settingsQuery);
-
-  let authoredPosts: Array<{
-    _id: string;
-    title: string;
-    titleEn?: string;
-    slug: string;
-    excerpt?: string;
-    excerptEn?: string;
-    image?: { asset?: { _ref?: string } } | null;
-    categories?: Array<{ slug?: string; title?: string } | null> | null;
-    date?: string;
-  }> = [];
-
-  if (personData?._id) {
-    authoredPosts = (await serverClient.fetch(postsByAuthorQuery, {
-      personId: personData._id,
-    })) as typeof authoredPosts;
-  }
-
-  return {
-    person: personData,
-    settings,
-    authoredPosts,
-  };
-};
+const getPerson = cache(async (slug: string) =>
+  sanityFetchPublic<any>(personQuery, { slug }, { tags: ['person', `person:${slug}`] })
+);
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const [{ person }, locale] = await Promise.all([
-    loadData(props),
+  const { personSlug } = await props.params;
+  const [person, locale] = await Promise.all([
+    getPerson(personSlug),
     getRouteLocale(props.params),
   ]);
 
@@ -89,18 +61,31 @@ export async function generateStaticParams() {
 }
 
 export default async function PostPage(props: Props) {
-  const { person, settings, authoredPosts } = (await loadData(props)) || {};
-  const locale = await getRouteLocale(props.params);
+  const { personSlug } = await props.params;
+  const [person, settings, locale] = await Promise.all([
+    getPerson(personSlug),
+    getSiteSettings(),
+    getRouteLocale(props.params),
+  ]);
 
   if (!person) {
     notFound();
+  }
+
+  let authoredPosts: Array<any> = [];
+  if (person?._id) {
+    authoredPosts = await sanityFetchPublic<any[]>(
+      postsByAuthorQuery,
+      { personId: person._id },
+      { tags: ['post', 'person'] }
+    );
   }
 
   const socialLinks = Array.isArray(settings?.socialLinks)
     ? settings.socialLinks
     : [];
   const lineEmporiumHref =
-    socialLinks.find((item) => {
+    socialLinks.find((item: any) => {
       const platform = (item?.platform || '').toLowerCase();
       const label = (item?.label || '').toLowerCase();
       const url = (item?.url || '').toLowerCase();
@@ -184,6 +169,7 @@ export default async function PostPage(props: Props) {
       imageUrl: post.image?.asset?._ref
         ? urlForImage(post.image as never)
             ?.width(1200)
+            .auto('format')
             .url()
         : undefined,
       imageAlt: post.image?.asset?._ref

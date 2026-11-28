@@ -10,11 +10,13 @@ import {
   postCardFragment,
   postFragment,
   reviewCardFragment,
+  reviewCategoryCardFragment,
   reviewCategoryFragment,
+  reviewCategoryLandingFragment,
 } from './fragments/fragments';
 
 export const settingsQuery =
-  defineQuery(`*[_type == "settings" && _id in ["siteSettings", "drafts.siteSettings"]] | order(_updatedAt desc)[0]{
+  defineQuery(`*[_type == "settings"][0]{
   title,
   logo {
     alt,
@@ -618,7 +620,7 @@ export const promotionsPageQuery = defineQuery(`{
     citationSummaryLabelEn,
     seo
   },
-  "settings": *[_type == "settings" && _id in ["siteSettings", "drafts.siteSettings"]] | order(_updatedAt desc)[0]{
+  "settings": *[_type == "settings"][0]{
     socialLinks[]{
       _key,
       platform,
@@ -696,8 +698,7 @@ export const promotionsPageQuery = defineQuery(`{
 }`);
 
 export const blogMegaMenuSectionsQuery = defineQuery(`
-  *[_type == "settings" && _id in ["siteSettings", "drafts.siteSettings"]]
-  | order(_updatedAt desc)[0]{
+  *[_type == "settings"][0]{
     blogMegaMenuSections[] {
       ${megaMenuSectionFragment}
     }
@@ -1186,22 +1187,16 @@ export const reviewsLandingQuery = defineQuery(`
     },
     "categories": *[_type == "reviewCategory" && defined(slug.current) && coalesce(isActive, true) == true]
       | order(coalesce(order, 999) asc, title asc) {
-        ${reviewCategoryFragment}
+        ${reviewCategoryLandingFragment}
       },
     "featuredReviews": *[
       _type == "review"
-      && (
-        category._ref in *[
-          _type == "reviewCategory" && defined(slug.current) && coalesce(isActive, true) == true
-        ]._id
-        || category._ref in *[
-          _type == "reviewCategory" && defined(slug.current) && coalesce(isActive, true) == true
-        ]{
-          "draftId": "drafts." + _id
-        }.draftId
-      )
+      && featured == true
+      && category._ref in *[
+        _type == "reviewCategory" && defined(slug.current) && coalesce(isActive, true) == true
+      ]._id
     ]
-      | order(featured desc, coalesce(order, 999) asc, coalesce(publishedAt, _createdAt) desc) {
+      | order(coalesce(order, 999) asc, coalesce(publishedAt, _createdAt) desc) [0...6] {
         ${reviewCardFragment}
       }
   }
@@ -1216,18 +1211,8 @@ export const reviewCategoryBySlugQuery = defineQuery(`
 export const reviewsByCategorySlugQuery = defineQuery(`
   *[
     _type == "review"
-    && (
-      category._ref == *[
-        _type == "reviewCategory"
-        && slug.current == $categorySlug
-        && coalesce(isActive, true) == true
-      ][0]._id
-      || category._ref == "drafts." + *[
-        _type == "reviewCategory"
-        && slug.current == $categorySlug
-        && coalesce(isActive, true) == true
-      ][0]._id
-    )
+    && category->slug.current == $categorySlug
+    && coalesce(category->isActive, true) == true
   ] | order(featured desc, coalesce(order, 999) asc, coalesce(publishedAt, _createdAt) desc) {
     ${reviewCardFragment}
   }

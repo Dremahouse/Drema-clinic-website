@@ -29,7 +29,6 @@ export default function FeaturedImageGallery({
             fill
             sizes="(max-width: 768px) 100vw, 716px"
             className="object-cover"
-            unoptimized
           />
         </div>
       </div>
@@ -56,8 +55,7 @@ export default function FeaturedImageGallery({
                 fill
                 sizes="(max-width: 640px) 88px, (max-width: 768px) 96px, 112px"
                 className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                unoptimized
-              />
+                />
               </div>
             </button>
           ))}

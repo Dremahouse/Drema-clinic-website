@@ -76,6 +76,7 @@ export default function GlobalCtaSection({
         // biome-ignore lint/suspicious/noFocusedTests: Sanity image URL builder uses fit() for crop mode.
         .fit('crop')
         .auto('format')
+        .quality(75)
         .url() as string)
     : undefined;
   const heading = getLocalized(

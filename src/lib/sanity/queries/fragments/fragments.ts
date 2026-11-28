@@ -22,7 +22,19 @@ export const imageFragment = /* groq */ `
     height,
     width,
   },
-  asset->{...},
+  asset->{
+    _id,
+    _ref,
+    url,
+    metadata {
+      lqip,
+      dimensions {
+        width,
+        height,
+        aspectRatio
+      }
+    }
+  },
 `;
 
 export const openGraphFragment = /* groq */ `
@@ -540,6 +552,32 @@ export const reviewCategoryFragment = /* groq */ `
   },
 `;
 
+export const reviewCategoryCardFragment = /* groq */ `
+  _id,
+  _type,
+  title,
+  titleTh,
+  titleEn,
+  "slug": slug.current,
+  descriptionTh,
+  descriptionEn,
+`;
+
+export const reviewCategoryLandingFragment = /* groq */ `
+  _id,
+  _type,
+  title,
+  titleTh,
+  titleEn,
+  "slug": slug.current,
+  descriptionTh,
+  descriptionEn,
+  coverImage {
+    alt,
+    ${imageFragment}
+  },
+`;
+
 export const reviewCardFragment = /* groq */ `
   _id,
   _type,
@@ -559,7 +597,7 @@ export const reviewCardFragment = /* groq */ `
       || "drafts." + _id == ^.category._ref
     )
   ][0]{
-    ${reviewCategoryFragment}
+    ${reviewCategoryCardFragment}
   },
 `;
 

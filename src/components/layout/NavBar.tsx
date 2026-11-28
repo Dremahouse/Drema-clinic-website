@@ -508,8 +508,7 @@ export default function NavBar({
                                       fill
                                       sizes="(max-width: 1024px) 100vw, 18vw"
                                       className="site-submenu-thumb-image"
-                                      unoptimized
-                                    />
+                                                            />
                                   ) : null}
                                   <span className="site-submenu-thumb-overlay" />
                                 </Link>

@@ -1,21 +1,25 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import AestheticTreatmentsPageContent from '@/components/pages/AestheticTreatmentsPageContent';
 import { getRouteLocale } from '@/lib/routeLocale';
-import { sanityFetch } from '@/lib/sanity/client/live';
 import { formatMetaData } from '@/lib/sanity/client/seo';
-import {
-  aestheticTreatmentsPageQuery,
-  settingsQuery,
-} from '@/lib/sanity/queries/queries';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
+import { aestheticTreatmentsPageQuery } from '@/lib/sanity/queries/queries';
 
 type Props = { params: Promise<{ locale: string }> };
 
+const getAestheticTreatmentsPage = cache(async () =>
+  sanityFetchPublic<any>(aestheticTreatmentsPageQuery, {}, {
+    tags: ['aestheticTreatmentsPage'],
+  })
+);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const locale = await getRouteLocale(params);
-  const { data } = await sanityFetch({
-    query: aestheticTreatmentsPageQuery,
-  });
+  const [locale, data] = await Promise.all([
+    getRouteLocale(params),
+    getAestheticTreatmentsPage(),
+  ]);
   const pageData = data as { seo?: unknown; name?: string | null } | null;
   if (!pageData?.seo) return {};
   return formatMetaData(pageData.seo as never, pageData?.name || '', {
@@ -25,10 +29,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AestheticTreatmentsPage({ params }: Props) {
-  const locale = await getRouteLocale(params);
-  const [{ data: pageData }, { data: settingsData }] = await Promise.all([
-    sanityFetch({ query: aestheticTreatmentsPageQuery }),
-    sanityFetch({ query: settingsQuery }),
+  const [locale, pageData, settingsData] = await Promise.all([
+    getRouteLocale(params),
+    getAestheticTreatmentsPage(),
+    getSiteSettings(),
   ]);
 
   if (!pageData) notFound();

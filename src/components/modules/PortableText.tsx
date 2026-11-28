@@ -276,7 +276,6 @@ export default function CustomPortableText({
               src={src}
               alt={value?.alt || ''}
               className="h-auto w-full"
-              unoptimized
             />
           </div>
         );

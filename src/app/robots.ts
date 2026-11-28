@@ -12,10 +12,16 @@ import { getBaseUrl } from '@/utils/getBaseUrl';
 export default function robots(): MetadataRoute.Robots {
   if (process.env.VERCEL_ENV === 'production') {
     return {
-      rules: {
-        userAgent: '*',
-        allow: '/',
-      },
+      rules: [
+        {
+          userAgent: '*',
+          allow: '/',
+        },
+        {
+          userAgent: 'Bytespider',
+          disallow: '/',
+        },
+      ],
       sitemap: `${getBaseUrl()}/sitemap.xml`,
     };
   }

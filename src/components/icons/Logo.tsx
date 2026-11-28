@@ -17,7 +17,7 @@ export default function Logo({
   alt?: string;
 }) {
   const imageUrl = image
-    ? urlForImage(image)?.width(480).height(140).url()
+    ? urlForImage(image)?.width(480).height(140).auto('format').url()
     : undefined;
 
   if (imageUrl) {
@@ -28,7 +28,6 @@ export default function Logo({
         width={191}
         height={56}
         className="h-10 w-auto object-contain"
-        unoptimized
       />
     );
   }

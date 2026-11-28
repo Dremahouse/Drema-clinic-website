@@ -1,5 +1,4 @@
-import { sanityFetch } from '@/lib/sanity/client/live';
-import { settingsQuery } from '@/lib/sanity/queries/queries';
+import { getSiteSettingsWithDraft } from '@/lib/sanity/client/fetch';
 import { getBaseUrl } from '@/utils/getBaseUrl';
 import FooterClient from './FooterClient';
 
@@ -26,9 +25,7 @@ type FooterSettings = {
 } | null;
 
 export default async function Footer() {
-  const { data: settings } = await sanityFetch({
-    query: settingsQuery,
-  });
+  const settings = await getSiteSettingsWithDraft();
 
   if (!settings) {
     return null;
