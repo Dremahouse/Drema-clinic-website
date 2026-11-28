@@ -1,7 +1,13 @@
 import Link from 'next/link';
+import { draftMode } from 'next/headers';
 import { buildLocalizedPath, type SiteLocale } from '@/lib/locale';
-import { client } from '@/lib/sanity/client/client';
-import { serverClient } from '@/lib/sanity/client/serverClient';
+import {
+  getCategoriesForMenu,
+  getReviewsMenuCategories,
+  getSiteSettings,
+  getSiteSettingsWithDraft,
+  sanityFetchPublic,
+} from '@/lib/sanity/client/fetch';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import {
   categoriesForMenuQuery,
@@ -122,22 +128,33 @@ const aboutFallbackMenuItem = {
 };
 
 export default async function Header({ locale }: { locale: SiteLocale }) {
-  const [settingsRaw, categoriesForMenuRaw, reviewCategoriesRaw] =
-    await Promise.all([
-      client
-        .withConfig({ useCdn: false, perspective: 'published' })
-        .fetch(settingsQuery, {}, { next: { revalidate: 0 } }),
-      serverClient
-        .withConfig({ perspective: 'published' })
-        .fetch(categoriesForMenuQuery, {}, { next: { revalidate: 0 } }),
-      client
-        .withConfig({ useCdn: false, perspective: 'published' })
-        .fetch(reviewsMenuCategoriesQuery, {}, { next: { revalidate: 0 } }),
-    ]);
+  const { isEnabled } = await draftMode();
 
-  const settings = decodeEntitiesDeep(settingsRaw);
-  const categoriesForMenu = decodeEntitiesDeep(categoriesForMenuRaw);
-  const reviewCategoriesForMenu = decodeEntitiesDeep(reviewCategoriesRaw);
+  let settings: any;
+  let categoriesForMenu: any;
+  let reviewCategoriesForMenu: any;
+
+  if (isEnabled) {
+    const [settingsRaw, categoriesForMenuRaw, reviewCategoriesRaw] =
+      await Promise.all([
+        sanityFetchPublic(settingsQuery, {}, { tags: ['siteSettings'], revalidate: 0 }),
+        sanityFetchPublic(categoriesForMenuQuery, {}, { tags: ['category', 'menu'], revalidate: 0 }),
+        sanityFetchPublic(reviewsMenuCategoriesQuery, {}, { tags: ['reviewCategory', 'menu'], revalidate: 0 }),
+      ]);
+    settings = decodeEntitiesDeep(settingsRaw);
+    categoriesForMenu = decodeEntitiesDeep(categoriesForMenuRaw);
+    reviewCategoriesForMenu = decodeEntitiesDeep(reviewCategoriesRaw);
+  } else {
+    const [settingsRaw, categoriesForMenuRaw, reviewCategoriesRaw] =
+      await Promise.all([
+        getSiteSettings(),
+        getCategoriesForMenu(),
+        getReviewsMenuCategories(),
+      ]);
+    settings = settingsRaw;
+    categoriesForMenu = categoriesForMenuRaw;
+    reviewCategoriesForMenu = reviewCategoriesRaw;
+  }
 
   if (!settings) {
     return null;
@@ -223,7 +240,7 @@ export default async function Header({ locale }: { locale: SiteLocale }) {
   const blogMegaMenuSections =
     (settings as HeaderLogo).blogMegaMenuSections || [];
   const baseMenu = Array.isArray(settings.menu) ? settings.menu : [];
-  const hasPromotionsMenu = baseMenu.some((item) => {
+  const hasPromotionsMenu = baseMenu.some((item: any) => {
     const label =
       `${item?.text || ''} ${item?.textTh || ''} ${item?.textEn || ''}`
         .toLowerCase()
@@ -236,7 +253,7 @@ export default async function Header({ locale }: { locale: SiteLocale }) {
       href === '/promotions'
     );
   });
-  const hasAboutMenu = baseMenu.some((item) => {
+  const hasAboutMenu = baseMenu.some((item: any) => {
     const label =
       `${item?.text || ''} ${item?.textTh || ''} ${item?.textEn || ''}`
         .toLowerCase()

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { CSSProperties } from 'react';
+import { cache, type CSSProperties } from 'react';
 import ReviewCard from '@/components/modules/ReviewCard';
 import {
   getBreadcrumbLabel,
@@ -10,7 +10,6 @@ import {
 } from '@/components/shared/Breadcrumbs';
 import GlobalCtaSection from '@/components/shared/GlobalCtaSection';
 import MarketingPageHero from '@/components/shared/MarketingPageHero';
-import { serverEnv } from '@/env/serverEnv';
 import {
   buildLocalizedAlternates,
   buildLocalizedPath,
@@ -18,17 +17,11 @@ import {
   type SiteLocale,
 } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
-import { client } from '@/lib/sanity/client/client';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { buildWebPageJsonLd, formatMetaData } from '@/lib/sanity/client/seo';
 import { urlForImage } from '@/lib/sanity/client/utils';
-import {
-  reviewsLandingQuery,
-  settingsQuery,
-} from '@/lib/sanity/queries/queries';
+import { reviewsLandingQuery } from '@/lib/sanity/queries/queries';
 import { getBaseUrl } from '@/utils/getBaseUrl';
-
-export const revalidate = 0;
-export const dynamic = 'force-dynamic';
 
 type SanityImageLike = {
   asset?: {
@@ -66,16 +59,11 @@ type ReviewsPageSectionBackground = {
   featuredSectionBackgroundImage?: SanityImageLike;
 };
 
-const privilegedClient = client.withConfig({
-  useCdn: false,
-  perspective: 'published',
-  token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
-});
-
-async function loadReviewsLandingData() {
-  return privilegedClient.fetch(reviewsLandingQuery);
-}
+const loadReviewsLandingData = cache(async () =>
+  sanityFetchPublic<any>(reviewsLandingQuery, {}, {
+    tags: ['reviewsPage', 'review', 'reviewCategory'],
+  })
+);
 
 function getSectionBackground({
   image,
@@ -149,11 +137,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Reviews landing page composes CMS-driven hero, categories, featured reviews, and shared CTA in one route.
 export default async function ReviewsLandingPage({ params }: Props) {
-  const [data, settings] = await Promise.all([
+  const [data, settings, locale] = await Promise.all([
     loadReviewsLandingData(),
-    privilegedClient.fetch(settingsQuery),
+    getSiteSettings(),
+    getRouteLocale(params),
   ]);
-  const locale = await getRouteLocale(params);
   const isEn = locale === 'en';
 
   const categories = (data?.categories || []) as ReviewCategoryItem[];

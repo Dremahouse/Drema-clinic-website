@@ -10,6 +10,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Script from 'next/script';
+import { cache } from 'react';
 import ArticleCard, {
   type ArticleCardItem,
 } from '@/components/modules/ArticleCard';
@@ -20,7 +21,6 @@ import {
 } from '@/components/shared/Breadcrumbs';
 import GlobalCtaSection from '@/components/shared/GlobalCtaSection';
 import Page from '@/components/templates/Page';
-import { serverEnv } from '@/env/serverEnv';
 import { getLinkByLinkObject, getLocalizedDocumentLink } from '@/lib/links';
 import {
   buildLocalizedPath,
@@ -28,8 +28,7 @@ import {
   type SiteLocale,
 } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
-import { client } from '@/lib/sanity/client/client';
-import { sanityFetch } from '@/lib/sanity/client/live';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { buildWebPageJsonLd, formatMetaData } from '@/lib/sanity/client/seo';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import {
@@ -37,18 +36,97 @@ import {
   blogPageQuery,
   categoriesForMenuQuery,
   postsArchiveQuery,
-  settingsQuery,
 } from '@/lib/sanity/queries/queries';
 import { getBaseUrl } from '@/utils/getBaseUrl';
 
-export const revalidate = 0;
-export const dynamic = 'force-dynamic';
+const loadBlogLandingData = cache(async (): Promise<{
+  // biome-ignore lint/suspicious/noExplicitAny: Existing blog page query result is broad and consumed as CMS copy overrides.
+  blogPage: any;
+  featuredPost: PostItem | null;
+  latestPosts: PostItem[];
+  categoryTree: CategoryNode[];
+  blogMegaMenuSections: MegaMenuSection[];
+  // biome-ignore lint/suspicious/noExplicitAny: Settings query is passed through to the shared CTA component.
+  settings: any;
+}> => {
+  const [blogPage, posts, categories, settingsData, settings] =
+    await Promise.all([
+      sanityFetchPublic<any>(blogPageQuery, {}, { tags: ['blogPage'] }),
+      sanityFetchPublic<any>(
+        postsArchiveQuery,
+        { from: 0, to: 8, filters: {} },
+        { tags: ['post', 'blogPage'] }
+      ),
+      sanityFetchPublic<any>(categoriesForMenuQuery, {}, {
+        tags: ['category', 'menu'],
+      }),
+      sanityFetchPublic<any>(blogMegaMenuSectionsQuery, {}, {
+        tags: ['siteSettings', 'menu'],
+      }),
+      getSiteSettings(),
+    ]);
 
-const privilegedClient = client.withConfig({
-  useCdn: false,
-  perspective: 'published',
-  token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
+  const allPosts = posts?.results || [];
+  const cms = (blogPage || {}) as BlogPageCopyOverrides;
+  const featuredPost =
+    toPostItem(cms.featuredPost) || toPostItem(allPosts[0]) || null;
+
+  const categoryRows = (categories || []) as Array<{
+    _id: string;
+    title?: string | null;
+    slug?: string | null;
+    description?: string | null;
+    coverImage?: SanityImageLike;
+    children?: Array<{
+      _id: string;
+      title?: string | null;
+      slug?: string | null;
+    }> | null;
+  }>;
+
+  const categoryTree = categoryRows
+    .filter(
+      (item) =>
+        item?.slug &&
+        item?.title &&
+        !['review', 'reviews'].includes(
+          String(item.slug).toLowerCase().trim()
+        ) &&
+        !['review', 'reviews'].includes(String(item.title).toLowerCase().trim())
+    )
+    .map((item) => ({
+      _id: item._id,
+      title: item.title as string,
+      slug: item.slug as string,
+      description: item.description || null,
+      coverImage: item.coverImage || null,
+      children: (item.children || [])
+        .filter((child) => child?.slug && child?.title)
+        .map((child) => ({
+          _id: child._id,
+          title: child.title as string,
+          slug: child.slug as string,
+        })),
+    }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const rawBlogMegaMenuSections = (
+    settingsData as { blogMegaMenuSections?: MegaMenuSection[] | null } | null
+  )?.blogMegaMenuSections;
+  const blogMegaMenuSections = Array.isArray(rawBlogMegaMenuSections)
+    ? rawBlogMegaMenuSections
+    : [];
+
+  return {
+    blogPage,
+    featuredPost,
+    latestPosts: allPosts
+      .map(toPostItem)
+      .filter((post): post is PostItem => Boolean(post)),
+    categoryTree,
+    blogMegaMenuSections,
+    settings,
+  };
 });
 
 type SanityImageLike = {
@@ -258,96 +336,6 @@ function stripParenthesizedEnglish(title: string, locale: 'th' | 'en') {
   if (locale === 'en') return title;
   return title.replace(/\s*\([A-Za-z][^)]*\)\s*/g, '').trim();
 }
-
-const loadBlogLandingData = async (): Promise<{
-  // biome-ignore lint/suspicious/noExplicitAny: Existing blog page query result is broad and consumed as CMS copy overrides.
-  blogPage: any;
-  featuredPost: PostItem | null;
-  latestPosts: PostItem[];
-  categoryTree: CategoryNode[];
-  blogMegaMenuSections: MegaMenuSection[];
-  // biome-ignore lint/suspicious/noExplicitAny: Settings query is passed through to the shared CTA component.
-  settings: any;
-}> => {
-  const [
-    { data: blogPage },
-    { data: posts },
-    categories,
-    settingsData,
-    settings,
-  ] = await Promise.all([
-    sanityFetch({ query: blogPageQuery }),
-    sanityFetch({
-      query: postsArchiveQuery,
-      params: { from: 0, to: 8, filters: {} },
-    }),
-    privilegedClient.fetch(categoriesForMenuQuery),
-    privilegedClient.fetch(blogMegaMenuSectionsQuery),
-    privilegedClient.fetch(settingsQuery),
-  ]);
-
-  const allPosts = posts?.results || [];
-  const cms = (blogPage || {}) as BlogPageCopyOverrides;
-  const featuredPost =
-    toPostItem(cms.featuredPost) || toPostItem(allPosts[0]) || null;
-
-  const categoryRows = (categories || []) as Array<{
-    _id: string;
-    title?: string | null;
-    slug?: string | null;
-    description?: string | null;
-    coverImage?: SanityImageLike;
-    children?: Array<{
-      _id: string;
-      title?: string | null;
-      slug?: string | null;
-    }> | null;
-  }>;
-
-  const categoryTree = categoryRows
-    .filter(
-      (item) =>
-        item?.slug &&
-        item?.title &&
-        !['review', 'reviews'].includes(
-          String(item.slug).toLowerCase().trim()
-        ) &&
-        !['review', 'reviews'].includes(String(item.title).toLowerCase().trim())
-    )
-    .map((item) => ({
-      _id: item._id,
-      title: item.title as string,
-      slug: item.slug as string,
-      description: item.description || null,
-      coverImage: item.coverImage || null,
-      children: (item.children || [])
-        .filter((child) => child?.slug && child?.title)
-        .map((child) => ({
-          _id: child._id,
-          title: child.title as string,
-          slug: child.slug as string,
-        })),
-    }))
-    .sort((a, b) => a.title.localeCompare(b.title));
-
-  const rawBlogMegaMenuSections = (
-    settingsData as { blogMegaMenuSections?: MegaMenuSection[] | null } | null
-  )?.blogMegaMenuSections;
-  const blogMegaMenuSections = Array.isArray(rawBlogMegaMenuSections)
-    ? rawBlogMegaMenuSections
-    : [];
-
-  return {
-    blogPage,
-    featuredPost,
-    latestPosts: allPosts
-      .map(toPostItem)
-      .filter((post): post is PostItem => Boolean(post)),
-    categoryTree,
-    blogMegaMenuSections,
-    settings,
-  };
-};
 
 type Props = { params: Promise<{ locale: string }> };
 

@@ -14,12 +14,11 @@ import {
 } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { client } from '@/lib/sanity/client/client';
-import { sanityFetch } from '@/lib/sanity/client/live';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { buildWebPageJsonLd, formatMetaData } from '@/lib/sanity/client/seo';
 import {
   getPageQuery,
   homePageQuery,
-  settingsQuery,
 } from '@/lib/sanity/queries/queries';
 import { getBaseUrl } from '@/utils/getBaseUrl';
 
@@ -49,9 +48,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     pathname: `/${params.slug}`,
   };
 
-  const { data: page } = await sanityFetch({
-    query: getPageQuery,
-    params,
+  const page = await sanityFetchPublic<any>(getPageQuery, params, {
+    tags: ['page', `page:${params.slug}`],
   });
 
   if (!page) {
@@ -78,21 +76,15 @@ export default async function Page(props: Props) {
   const isContactPage = params.slug === 'contact';
   const locale = await getRouteLocale(props.params);
 
-  const [{ data: page }, { data: settings }, homePageResult] =
-    await Promise.all([
-      sanityFetch({
-        query: getPageQuery,
-        params,
-      }),
-      sanityFetch({
-        query: settingsQuery,
-      }),
-      isContactPage
-        ? sanityFetch({
-            query: homePageQuery,
-          })
-        : Promise.resolve({ data: null }),
-    ]);
+  const [page, settings, homePage] = await Promise.all([
+    sanityFetchPublic<any>(getPageQuery, params, {
+      tags: ['page', `page:${params.slug}`],
+    }),
+    getSiteSettings(),
+    isContactPage
+      ? sanityFetchPublic<any>(homePageQuery, {}, { tags: ['homePage'] })
+      : Promise.resolve(null),
+  ]);
 
   if (!page) {
     notFound();
@@ -103,7 +95,7 @@ export default async function Page(props: Props) {
     ? getBreadcrumbLabel(locale, 'contact')
     : page.name || params.slug;
   const homeTestimonialsSection =
-    homePageResult?.data?.pageSections?.find(
+    homePage?.pageSections?.find(
       (section: { _type?: string }) => section?._type === 'testimonials'
     ) || null;
 

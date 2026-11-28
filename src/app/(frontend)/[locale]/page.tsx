@@ -4,15 +4,22 @@ import HomePageContent from '@/components/pages/HomePageContent';
 import { buildLocalizedUrl } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { buildWebPageJsonLd, formatMetaData } from '@/lib/sanity/client/seo';
-import { serverClient } from '@/lib/sanity/client/serverClient';
-import { homePageQuery, settingsQuery } from '@/lib/sanity/queries/queries';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
+import { homePageQuery } from '@/lib/sanity/queries/queries';
 import { getBaseUrl } from '@/utils/getBaseUrl';
+import { cache } from 'react';
 
 type Props = { params: Promise<{ locale: string }> };
 
+const getHomePage = cache(async () =>
+  sanityFetchPublic<any>(homePageQuery, {}, { tags: ['homePage'] })
+);
+
 export async function generateMetadata({ params }: Props) {
-  const locale = await getRouteLocale(params);
-  const homePage = await serverClient.fetch(homePageQuery);
+  const [locale, homePage] = await Promise.all([
+    getRouteLocale(params),
+    getHomePage(),
+  ]);
 
   if (!homePage?.seo) {
     return {};
@@ -25,10 +32,10 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Page({ params }: Props) {
-  const locale = await getRouteLocale(params);
-  const [homePage, settings] = await Promise.all([
-    serverClient.fetch(homePageQuery),
-    serverClient.fetch(settingsQuery),
+  const [locale, homePage, settings] = await Promise.all([
+    getRouteLocale(params),
+    getHomePage(),
+    getSiteSettings(),
   ]);
 
   if (!homePage) {

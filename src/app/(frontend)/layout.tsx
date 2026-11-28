@@ -9,9 +9,8 @@ import GoogleTagManagerScripts from '@/components/consent/GoogleTagManagerScript
 import SmoothScrollProvider from '@/components/effects/SmoothScrollProvider';
 import DraftModeToast from '@/components/modules/DraftModeToast';
 import { SanityLive } from '@/lib/sanity/client/live';
-import { serverClient } from '@/lib/sanity/client/serverClient';
+import { getSiteSettingsWithDraft } from '@/lib/sanity/client/fetch';
 import { resolveOpenGraphImage } from '@/lib/sanity/client/utils';
-import { settingsQuery } from '@/lib/sanity/queries/queries';
 import { handleError } from './client-utils';
 
 const Toaster = dynamicImport(() =>
@@ -21,11 +20,8 @@ const VisualEditing = dynamicImport(() =>
   import('next-sanity/visual-editing').then((mod) => mod.VisualEditing)
 );
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-
 export async function generateMetadata() {
-  const settings = await serverClient.fetch(settingsQuery);
+  const settings = await getSiteSettingsWithDraft();
   const ogImage = settings?.ogImage
     ? resolveOpenGraphImage(settings.ogImage)
     : undefined;

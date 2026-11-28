@@ -1,7 +1,8 @@
-﻿import { CircleCheck } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import FeaturedImageGallery from '@/components/modules/FeaturedImageGallery';
 import {
   getBreadcrumbLabel,
@@ -19,27 +20,29 @@ import {
 } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { client } from '@/lib/sanity/client/client';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { buildWebPageJsonLd } from '@/lib/sanity/client/seo';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import {
   reviewCategoryBySlugQuery,
   reviewCategorySlugs,
   reviewsByCategorySlugQuery,
-  settingsQuery,
 } from '@/lib/sanity/queries/queries';
 import { getBaseUrl } from '@/utils/getBaseUrl';
 
 type Props = { params: Promise<{ locale: string; categorySlug: string }> };
 
-export const revalidate = 0;
-export const dynamic = 'force-dynamic';
+const fetchReviewCategory = cache(async (slug: string) =>
+  sanityFetchPublic<any>(reviewCategoryBySlugQuery, { slug }, {
+    tags: ['reviewCategory', `reviewCategory:${slug}`],
+  })
+);
 
-const privilegedClient = client.withConfig({
-  useCdn: false,
-  perspective: 'published',
-  token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
-});
+const fetchReviewsByCategory = cache(async (categorySlug: string) =>
+  sanityFetchPublic<any[]>(reviewsByCategorySlugQuery, { categorySlug }, {
+    tags: ['review', 'reviewCategory', `reviewCategory:${categorySlug}`],
+  })
+);
 
 function getLocalizedCategoryTitle(
   category: {
@@ -94,7 +97,7 @@ function truncateMetaDescription(text: string | null | undefined) {
 }
 
 export async function generateStaticParams() {
-  const slugs = await client.fetch(reviewCategorySlugs, {
+  const slugs = await client.fetch<string[]>(reviewCategorySlugs, {
     limit: serverEnv.MAX_STATIC_PARAMS,
   });
 
@@ -109,7 +112,7 @@ export async function generateStaticParams() {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { categorySlug } = await props.params;
   const [category, locale] = await Promise.all([
-    privilegedClient.fetch(reviewCategoryBySlugQuery, { slug: categorySlug }),
+    fetchReviewCategory(categorySlug),
     getRouteLocale(props.params),
   ]);
 
@@ -169,12 +172,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Review category page composes CMS content, gallery data, CTA, and JSON-LD in one route.
 export default async function ReviewCategoryPage(props: Props) {
   const { categorySlug } = await props.params;
-  const [category, reviews, settings] = await Promise.all([
-    privilegedClient.fetch(reviewCategoryBySlugQuery, { slug: categorySlug }),
-    privilegedClient.fetch(reviewsByCategorySlugQuery, { categorySlug }),
-    privilegedClient.fetch(settingsQuery),
+  const [category, reviews, settings, locale] = await Promise.all([
+    fetchReviewCategory(categorySlug),
+    fetchReviewsByCategory(categorySlug),
+    getSiteSettings(),
+    getRouteLocale(props.params),
   ]);
-  const locale = await getRouteLocale(props.params);
   const isEn = locale === 'en';
 
   if (!category) notFound();
@@ -205,7 +208,7 @@ export default async function ReviewCategoryPage(props: Props) {
   ).filter(Boolean);
 
   const galleryItems = (reviews || [])
-    .map((review) => {
+    .map((review: any) => {
       const src = review.coverImage
         ? urlForImage(review.coverImage as never)
             ?.width(1400)
@@ -224,7 +227,7 @@ export default async function ReviewCategoryPage(props: Props) {
         alt: review.coverImage?.alt || review.title || 'Review image',
       };
     })
-    .filter((item): item is { id: string; src: string; alt: string } =>
+    .filter((item: any): item is { id: string; src: string; alt: string } =>
       Boolean(item)
     );
 

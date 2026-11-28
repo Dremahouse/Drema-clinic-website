@@ -1,25 +1,26 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import ServicePageContent from '@/components/pages/ServicePageContent';
 import { serverEnv } from '@/env/serverEnv';
 import { withStaticLocales } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { client } from '@/lib/sanity/client/client';
 import { formatMetaData } from '@/lib/sanity/client/seo';
-import { servicePageQuery, settingsQuery } from '@/lib/sanity/queries/queries';
+import { getSiteSettings, sanityFetchPublic } from '@/lib/sanity/client/fetch';
+import { servicePageQuery } from '@/lib/sanity/queries/queries';
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>;
 };
 
-const privilegedClient = client.withConfig({
-  useCdn: false,
-  perspective: 'published',
-  token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
-});
-
 const servicePageSlugsQuery = `*[_type == "servicePage" && defined(slug.current)][0...$limit].slug.current`;
+
+const getServicePage = cache(async (slug: string) =>
+  sanityFetchPublic<any>(servicePageQuery, { slug }, {
+    tags: ['servicePage', `servicePage:${slug}`],
+  })
+);
 
 export async function generateStaticParams() {
   const slugs = await client.fetch<string[]>(servicePageSlugsQuery, {
@@ -34,10 +35,10 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const locale = await getRouteLocale(params);
-  const pageData = (await privilegedClient.fetch(servicePageQuery, {
-    slug,
-  })) as { seo?: unknown; name?: string | null } | null;
+  const [locale, pageData] = await Promise.all([
+    getRouteLocale(params),
+    getServicePage(slug),
+  ]);
   if (!pageData?.seo) return {};
   return formatMetaData(pageData.seo as never, pageData?.name || '', {
     locale,
@@ -47,10 +48,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ServicePage({ params }: Props) {
   const { slug } = await params;
-  const locale = await getRouteLocale(params);
-  const [pageData, settings] = await Promise.all([
-    privilegedClient.fetch(servicePageQuery, { slug }),
-    privilegedClient.fetch(settingsQuery),
+  const [locale, pageData, settings] = await Promise.all([
+    getRouteLocale(params),
+    getServicePage(slug),
+    getSiteSettings(),
   ]);
 
   if (!pageData) notFound();

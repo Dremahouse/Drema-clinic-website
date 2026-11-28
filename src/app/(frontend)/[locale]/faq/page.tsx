@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import FaqSection from '@/components/sections/Faq';
 import {
   Breadcrumbs,
@@ -5,21 +6,24 @@ import {
   homeBreadcrumb,
 } from '@/components/shared/Breadcrumbs';
 import { getRouteLocale } from '@/lib/routeLocale';
-import { sanityFetch } from '@/lib/sanity/client/live';
+import { sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { homePageQuery } from '@/lib/sanity/queries/queries';
 
 type Props = { params: Promise<{ locale: string }> };
 
+const getHomePage = cache(async () =>
+  sanityFetchPublic<any>(homePageQuery, {}, { tags: ['homePage'] })
+);
+
 export default async function FaqPage({ params }: Props) {
-  const locale = await getRouteLocale(params);
+  const [locale, homePage] = await Promise.all([
+    getRouteLocale(params),
+    getHomePage(),
+  ]);
   const isEn = locale === 'en';
 
-  const { data: homePage } = await sanityFetch({
-    query: homePageQuery,
-  });
-
   const faqSection = homePage?.pageSections?.find(
-    (section) => section?._type === 'faq'
+    (section: any) => section?._type === 'faq'
   );
 
   if (!faqSection) {

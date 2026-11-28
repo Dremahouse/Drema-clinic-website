@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import PromotionsPageContent from '@/components/pages/PromotionsPageContent';
 import { getRouteLocale } from '@/lib/routeLocale';
-import { sanityFetch } from '@/lib/sanity/client/live';
 import { formatMetaData } from '@/lib/sanity/client/seo';
+import { sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { promotionsPageQuery } from '@/lib/sanity/queries/queries';
 
 type PromotionsQueryData = {
@@ -26,6 +27,12 @@ type PromotionsQueryData = {
   promotions?: unknown[];
 } | null;
 type Props = { params: Promise<{ locale: string }> };
+
+const getPromotionsData = cache(async () =>
+  sanityFetchPublic<PromotionsQueryData>(promotionsPageQuery, {}, {
+    tags: ['promotionsPage', 'promotionItem', 'siteSettings'],
+  })
+);
 
 const fallbackPromotionsPage = {
   name: 'Promotions',
@@ -144,9 +151,10 @@ const fallbackPromotionsPage = {
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const locale = await getRouteLocale(params);
-  const { data } = await sanityFetch({ query: promotionsPageQuery });
-  const result = data as PromotionsQueryData;
+  const [locale, result] = await Promise.all([
+    getRouteLocale(params),
+    getPromotionsData(),
+  ]);
 
   if (!result?.page?.seo) return {};
 
@@ -158,9 +166,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PromotionsPage({ params }: Props) {
-  const locale = await getRouteLocale(params);
-  const { data } = await sanityFetch({ query: promotionsPageQuery });
-  const result = data as PromotionsQueryData;
+  const [locale, result] = await Promise.all([
+    getRouteLocale(params),
+    getPromotionsData(),
+  ]);
 
   return (
     <PromotionsPageContent

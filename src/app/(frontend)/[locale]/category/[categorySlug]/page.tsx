@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Script from 'next/script';
+import { cache } from 'react';
 import type { ArticleCardItem } from '@/components/modules/ArticleCard';
 import CategoryLoadMoreGrid from '@/components/modules/CategoryLoadMoreGrid';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/lib/locale';
 import { getRouteLocale } from '@/lib/routeLocale';
 import { client } from '@/lib/sanity/client/client';
+import { sanityFetchPublic } from '@/lib/sanity/client/fetch';
 import { buildWebPageJsonLd } from '@/lib/sanity/client/seo';
 import { urlForImage } from '@/lib/sanity/client/utils';
 import {
@@ -107,32 +109,25 @@ type CategoryItem = {
 type PostsArchiveLike = { results?: PostItem[] | null } | null;
 type FaqItem = { q: string; a: string };
 type CompareRow = { tech: string; bestFor: string; type: string };
-const privilegedClient = client.withConfig({
-  useCdn: false,
-  perspective: 'published',
-  token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
-});
+// Public cached fetches via sanityFetchPublic; React.cache wraps loadData below.
 
-const loadData = async (
-  props: Props
+const loadData = cache(async (
+  categorySlug: string
 ): Promise<{
   category: CategoryItem | null;
   childCategories: CategoryItem[];
   posts: PostsArchiveLike;
 }> => {
-  const { categorySlug } = await props.params;
-
   const [archiveData, categoryData, childCategoriesData] = await Promise.all([
-    privilegedClient.fetch(postsArchiveQuery, {
+    sanityFetchPublic<any>(postsArchiveQuery, {
       from: 0,
       to: 999,
       filters: { categorySlug },
-    }),
-    privilegedClient.fetch(categoryQuery, { slug: categorySlug }),
-    privilegedClient.fetch(categoryChildrenByParentSlugQuery, {
+    }, { tags: ['post', 'category', `category:${categorySlug}`] }),
+    sanityFetchPublic<any>(categoryQuery, { slug: categorySlug }, { tags: ['category', `category:${categorySlug}`] }),
+    sanityFetchPublic<any[]>(categoryChildrenByParentSlugQuery, {
       parentSlug: categorySlug,
-    }),
+    }, { tags: ['category', `category:${categorySlug}`] }),
   ]);
 
   return {
@@ -313,7 +308,7 @@ const loadData = async (
         })),
     },
   };
-};
+});
 
 function isBrokenText(value?: string | null) {
   if (!value) return true;
@@ -485,7 +480,8 @@ async function buildCategoryMetadata(
   props: Props,
   locale: SiteLocale
 ): Promise<Metadata> {
-  const { category } = (await loadData(props)) || {};
+  const { categorySlug } = await props.params;
+  const { category } = (await loadData(categorySlug)) || {};
   if (!category) return notFound();
   const description =
     getLocalizedCategoryDescription(category, locale) ||
@@ -522,7 +518,7 @@ async function CategoryPageImplementation(props: Props, locale: SiteLocale) {
   const alias = resolveCategorySlugAlias(categorySlug);
   if (alias) redirect(buildLocalizedPath(locale, `/category/${alias}`));
 
-  const { posts, category, childCategories } = (await loadData(props)) || {};
+  const { posts, category, childCategories } = (await loadData(categorySlug)) || {};
   if (!category) notFound();
 
   const postsList = (posts?.results || []) as PostItem[];

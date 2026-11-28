@@ -9,7 +9,15 @@ export const serverClient = createClient({
   dataset: clientEnv.NEXT_PUBLIC_SANITY_DATASET,
   apiVersion: clientEnv.NEXT_PUBLIC_SANITY_API_VERSION,
   useCdn: false,
-  perspective: 'published',
+  perspective: 'previewDrafts',
   token: serverEnv.SANITY_API_READ_TOKEN,
-  stega: false,
+  stega: {
+    studioUrl: clientEnv.NEXT_PUBLIC_SANITY_STUDIO_URL,
+    filter: (props) => {
+      if (props.sourcePath.at(-1) === 'title') {
+        return true;
+      }
+      return props.filterDefault(props);
+    },
+  },
 });
